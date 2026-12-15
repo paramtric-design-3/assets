@@ -1,0 +1,53 @@
+/* Atelier tokens for this canvas: compiled from the Atelier design system's tokens.json (one black, two whites), plus its type styles. */
+:root,[data-theme="light"]{--surface-000:#ffffff;--ink:#161615;--ink-muted:rgba(22, 22, 21, 0.68);--line:rgba(22, 22, 21, 0.12);--line-strong:rgba(22, 22, 21, 0.55);--on-ink:var(--surface-000);--focus:var(--ink);--scrim:rgba(22, 22, 21, 0.4);--shadow-overlay:0 8px 24px rgba(22,22,21,0.12), 0 0 0 1px rgba(22,22,21,0.06);}:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-12:48px;--space-16:64px;--space-24:96px;--radius-none:0;--radius-sm:3px;--radius-md:8px;--radius-lg:12px;--radius-full:999px;--font-display:"BDO Grotesk", "Helvetica Neue", Arial, sans-serif;--font-sans:"BDO Grotesk", "Helvetica Neue", Arial, sans-serif;--font-mono:"Geist Mono", ui-monospace, Menlo, monospace;}
+.display-xl{font-family:var(--font-display);font-size:72px;line-height:68px;font-weight:500;letter-spacing:-0.035em}
+.display{font-family:var(--font-display);font-size:44px;line-height:46px;font-weight:400;letter-spacing:-0.025em}
+.title{font-family:var(--font-display);font-size:28px;line-height:32px;font-weight:400;letter-spacing:-0.015em}
+.heading{font-family:var(--font-display);font-size:20px;line-height:26px;font-weight:500;letter-spacing:-0.01em}
+.body{font-family:var(--font-sans);font-size:15px;line-height:22px;font-weight:400}
+.body-sm{font-family:var(--font-sans);font-size:13px;line-height:18px;font-weight:400}
+.label{font-family:var(--font-sans);font-size:13px;line-height:18px;font-weight:500}
+.caption{font-family:var(--font-sans);font-size:12px;line-height:16px;font-weight:400}
+.micro{font-family:var(--font-mono);font-size:11px;line-height:14px;font-weight:500;letter-spacing:0.02em}
+/* Layout grid, shared by every screen. Horizontal lines: 100px (logo / page head), +48px (search / tabs or toolbar), +24px (content and nav start). Vertical lines: sidebar 224px (fixed), inset 24px, page gutter 48px. */
+:root{--grid-side:224px;--grid-head:100px;--grid-bar:48px;--grid-inset:24px;--grid-gutter:48px;--grid-frame:8px}
+.g-side{box-sizing:border-box;flex:0 0 var(--grid-side);width:var(--grid-side);min-width:0;display:flex;flex-direction:column;padding:0 0 var(--space-4);background:var(--surface-000)}
+.g-brand{box-sizing:border-box;height:var(--grid-head);display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-4) 0 var(--grid-inset)}
+/* Logo spans the name exactly: from the top of the capitals (A, M) to the bottom of the descender (g). BDO Grotesk: cap 0.729em, descender 0.179em, ascent 0.8em. At 20px on a 20px line: cap top 1.4px, descender bottom 19.6px. */
+.g-logo{display:flex;align-items:flex-start;gap:8px}
+.g-logo .heading{display:block;width:min-content;line-height:20px}
+/* Two lines: cap top of "Asset" at 1.4px, bottom of the g in "Manager" at 20 + 16 + 3.6 = 39.6px. */
+.g-logo img{display:block;height:38.2px;width:auto;margin-top:1.4px}
+.g-search{box-sizing:border-box;height:var(--grid-bar);display:flex;align-items:center;padding:0 var(--space-4)}
+.g-search .at-input{width:100%}
+.g-side .at-nav{width:auto;padding:var(--grid-inset) var(--space-4) var(--space-4)}
+.g-main{flex:999 1 560px;min-width:0;margin:var(--grid-frame);border-radius:var(--radius-lg);background:#ffffff;display:flex;flex-direction:column;overflow:hidden}
+.g-head{box-sizing:border-box;height:calc(var(--grid-head) - var(--grid-frame));min-height:0;flex-wrap:nowrap;padding:0 var(--grid-gutter)}
+.g-bar{box-sizing:border-box;height:var(--grid-bar);display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4);padding:0 var(--grid-gutter)}
+.g-body{flex:1 1 auto;padding:var(--grid-inset) var(--grid-gutter) var(--grid-gutter)}
+.numeric{font-family:var(--font-mono);font-size:13px;line-height:18px;font-weight:400;font-variant-numeric:tabular-nums}
+/* Collapsible sidebar: the button sits above Instellingen; collapsed, the bar is 64px wide with only the logo and icons. */
+.g-collapse{margin-top:auto;padding:0 var(--space-4) var(--space-2)}
+.g-collapse-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer}
+.g-collapse-btn:hover{background:#f3f2ee;color:var(--ink)}
+.g-side.is-collapsed{flex-basis:64px;width:64px}
+.g-side.is-collapsed .g-brand{padding:0;justify-content:center}
+.g-side.is-collapsed .g-logo .heading,.g-side.is-collapsed .g-search,.g-side.is-collapsed .at-nav{display:none}
+.g-side.is-collapsed .g-collapse{display:flex;justify-content:center;padding:0 0 var(--space-2)}
+.g-side.is-collapsed .g-collapse-btn svg{transform:scaleX(-1)}
+.g-side.is-collapsed .g-foot{display:flex;justify-content:center;padding:var(--space-3) 0 0 !important}
+.g-side.is-collapsed .g-foot a span{display:none}
+/* Search field at the right end of a grey toolbar */
+.tb-search{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:160px;height:32px;margin-left:auto;padding:0 10px;border-radius:var(--radius-sm);background:var(--surface-000);color:var(--ink-muted)}
+.tb-search input{flex:1 1 auto;min-width:0;height:100%;padding:0;border:0;background:transparent;font:400 13px/18px var(--font-sans);color:var(--ink);outline:none}
+.tb-search input::placeholder{color:var(--ink-muted)}
+.tb-search:focus-within{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.tb-search .micro{flex:none;white-space:nowrap}
+/* Search suggestions: word on the left (typed part in ink, rest muted), count and place on the right */
+.tb-search-wrap{position:relative;margin-left:auto}
+.tb-search-wrap .tb-search{margin-left:0}
+.tb-suggest{position:absolute;top:100%;right:0;z-index:6;width:320px;margin-top:4px;padding:4px;border-radius:var(--radius-md);background:var(--surface-000);box-shadow:var(--shadow-overlay)}
+.sug{display:grid;grid-template-columns:1fr auto;align-items:center;gap:var(--space-4);width:100%;height:36px;padding:0 var(--space-3);border:0;border-radius:var(--radius-sm);background:transparent;font:400 14px/20px var(--font-sans);color:var(--ink);text-align:left;cursor:pointer}
+.sug:hover,.sug[aria-selected="true"]{background:#f3f2ee}
+.sug-rest{color:var(--ink-muted)}
+.sug-meta{font:400 12px/16px var(--font-sans);color:var(--ink-muted);white-space:nowrap}

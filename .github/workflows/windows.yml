@@ -1,0 +1,92 @@
+name: Windows build
+# Every push to main builds the Windows installer, downloadable from the run's artifacts.
+# When the signing key and public key are set (see RELEASE-CHECKLIST.md), the build is signed and published
+# to the rolling "dev-latest" prerelease, which the in-app Development update channel reads.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Choose version and signing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $stable = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName'
+          if ($stable -and $stable -ne 'null') { $base = $stable.TrimStart('v') }
+          if ($base -notmatch '^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$') { throw "Cannot derive a development version from $base" }
+          $version = "$($Matches.major).$($Matches.minor).$([int]$Matches.patch + 1)-dev.$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          $signed = [bool]($env:UPDATER_PUBLIC_KEY -and $env:SIGNING_KEY)
+          if ($signed) { ./.github/scripts/set-version.ps1 -Version $version -Sign } else { ./.github/scripts/set-version.ps1 -Version $version }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "SIGNED=$signed" >> $env:GITHUB_ENV
+          if ($signed) { "Signed development build $version" >> $env:GITHUB_STEP_SUMMARY }
+          else { "Unsigned build $version. Set TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBLIC_KEY to publish updates." >> $env:GITHUB_STEP_SUMMARY }
+      - name: Install dependencies
+        working-directory: app
+        run: npm install --no-audit --no-fund
+      - name: Build installer
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm run desktop:icon
+          npm run desktop:build
+      - name: Prepare files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:SIGNED -eq 'True') {
+            ./.github/scripts/feed.ps1 -Version $env:VERSION -Tag dev-latest -Notes "Development build from commit $env:GITHUB_SHA."
+          } else {
+            New-Item -ItemType Directory -Force -Path release | Out-Null
+            Copy-Item (Get-ChildItem app/src-tauri/target/release/bundle/nsis/*.exe -File | Select-Object -First 1).FullName 'release/AssetManager-setup.exe'
+          }
+      - name: Publish development update
+        if: env.SIGNED == 'True'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          gh release view dev-latest --repo $repo *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create dev-latest --repo $repo --target $env:GITHUB_SHA --prerelease --title 'Asset Manager Development (latest)' --notes 'Rolling prerelease for the Development update channel.'
+            if ($LASTEXITCODE -ne 0) { throw 'Creating the development release failed.' }
+          }
+          # The installer first and latest.json last, so the feed never names a file that is not there yet.
+          foreach ($file in "release/$env:INSTALLER", 'release/latest.json', 'release/AssetManager-setup.exe') {
+            gh release upload dev-latest $file --repo $repo --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Uploading $file failed." }
+          }
+          # Keep the three newest versioned installers.
+          $old = @(gh api "repos/$repo/releases/tags/dev-latest" --jq '.assets[] | select(.name | test("^AssetManager-setup-.+\\.exe$")) | [.created_at, .name] | @tsv' |
+            ForEach-Object { $p = $_ -split "`t"; [pscustomobject]@{ Created = $p[0]; Name = $p[1] } } | Sort-Object Created -Descending | Select-Object -Skip 3)
+          foreach ($a in $old) { gh release delete-asset dev-latest $a.Name --repo $repo --yes *> $null }
+          $global:LASTEXITCODE = 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Asset-Manager-${{ env.VERSION }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 14

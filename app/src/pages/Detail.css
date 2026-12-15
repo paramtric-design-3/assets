@@ -1,0 +1,11 @@
+/* Styles of Detail.dc.html, scoped to this screen. */
+body{margin:0}
+.p-detail a{color:var(--ink)}
+.p-detail a:hover{color:var(--ink-muted)}
+.p-detail .at-input.search-input{border-color:transparent;background:var(--surface-000)}
+.p-detail .at-nav-sub{border-left-color:transparent}
+.p-detail .at-btn-ghost.pdf-btn{background:var(--surface-000)}
+.p-detail .at-btn-ghost.pdf-btn:hover{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.p-detail .menu{position:absolute;top:calc(100% + 4px);right:0;z-index:30;min-width:280px;max-height:360px;overflow-y:auto;padding:4px;border-radius:var(--radius-md);background:var(--surface-000);box-shadow:var(--shadow-overlay)}
+.p-detail .menu-item{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);width:100%;min-height:36px;padding:0 var(--space-3);border:0;border-radius:var(--radius-sm);background:transparent;font:400 14px/20px var(--font-sans);color:var(--ink);text-align:left;text-decoration:none;cursor:pointer}
+.p-detail .menu-item:hover{background:#f3f2ee}

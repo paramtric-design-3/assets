@@ -1,0 +1,64 @@
+name: Release
+# Run by hand (Actions → Release → Run workflow) with a version such as 1.0.0.
+# Builds a signed Windows installer and publishes it as release v<version> with latest.json,
+# which the in-app Stable update channel reads. Needs TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBLIC_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 1.0.0
+        required: true
+      notes:
+        description: Release notes
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Set version
+        shell: pwsh
+        env:
+          UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:UPDATER_PUBLIC_KEY -or !$env:SIGNING_KEY) { throw 'Set TAURI_SIGNING_PRIVATE_KEY (secret) and TAURI_UPDATER_PUBLIC_KEY (variable) first.' }
+          $v = $env:VERSION_INPUT.Trim().TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3, not $v" }
+          ./.github/scripts/set-version.ps1 -Version $v -Sign
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - name: Install dependencies
+        working-directory: app
+        run: npm install --no-audit --no-fund
+      - name: Build installer
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm run desktop:icon
+          npm run desktop:build
+      - name: Prepare files
+        shell: pwsh
+        env:
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: ./.github/scripts/feed.ps1 -Version $env:VERSION -Tag "v$env:VERSION" -Notes $env:NOTES_INPUT
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $notes = if ($env:NOTES_INPUT) { $env:NOTES_INPUT } else { "Asset Manager $env:VERSION" }
+          gh release create "v$env:VERSION" "release/$env:INSTALLER" release/AssetManager-setup.exe release/latest.json --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Asset Manager $env:VERSION" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }
