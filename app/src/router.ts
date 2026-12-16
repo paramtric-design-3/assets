@@ -13,7 +13,6 @@ export const ROUTES = {
   instellingen: '#/instellingen',
   tools: '#/tools',
   site: '#/tools/site-analyse',
-  kleuren: '#/tools/kleuren',
   lezen: '#/lezen',
   bewerken: '#/bewerken',
 } as const;
