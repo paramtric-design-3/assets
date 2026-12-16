@@ -18,5 +18,6 @@ The same key pair as in `asset-library` can be reused, or a new one made with `n
 - [ ] Projects: settings saved, closed and reopened; `asset-manager.json` is in the project folder.
 - [ ] Lezen: a PDF with marks saved opens in Acrobat with the same highlights; an EPUB keeps its marks after a restart.
 - [ ] Bewerken: a .docx edited and saved opens in Word with headings, lists and bold intact.
+- [ ] Kleuren: Ctrl+Alt+C over Rhino and over a Chrome tab keeps the colour with the right program and window title; *Kleur kiezen* works; the colours are still there after a restart.
 - [ ] Site-analyse: search an address, all sources load, and SVG, PNG, DXF, OBJ and CSV open in a browser, AutoCAD and Rhino.
 - [ ] Run **Release** with the version number; afterwards an older installation offers the update and restarts into the new version.

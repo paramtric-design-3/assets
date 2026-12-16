@@ -3,6 +3,7 @@
 //! itself: read the linked folders into the library, read and save models and documents, ask data services without
 //! CORS, save exports where the person chooses, open websites, programs and folders, and install updates.
 use tauri::Manager;
+mod colors;
 mod files;
 mod folders;
 mod library;
@@ -25,11 +26,12 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init());
     #[cfg(windows)]
-    let builder = builder.setup(tray::setup);
+    let builder = builder.plugin(colors::shortcuts()).setup(tray::setup);
 
     builder
         .invoke_handler(tauri::generate_handler![
             web::web_request,
+            colors::pick_at_cursor,
             files::save_text,
             files::save_binary,
             files::open_target,

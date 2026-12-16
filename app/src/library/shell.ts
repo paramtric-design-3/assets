@@ -38,6 +38,7 @@ export function shell(logic: { state: Record<string, any>; setState: (p: Record<
       { label: 'Tools', children: [
         { label: 'Snelkoppelingen', href: href('tools'), current: current === 'tools' },
         { label: 'Site-analyse', href: href('site'), current: current === 'site' },
+        { label: 'Kleuren', href: href('kleuren'), current: current === 'kleuren' },
       ] },
     ],
   };
