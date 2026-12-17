@@ -24,13 +24,20 @@ const sep = (p: string) => (p.includes('\\') ? '\\' : '/');
  * into the subfolder of the open tab when there is one. Returns a message for the screen. */
 export async function addFiles(category: string, subfolder: string | null): Promise<string> {
   if (!isTauri()) return 'Toevoegen werkt in de desktop-app.';
-  const link = loadLinks().find((l) => l.kind === category);
-  if (!link) return 'Koppel eerst een map met de categorie ' + category + ' in Instellingen.';
+  // The first linked folder of that category, or else the first subfolder that was given it.
+  const links = loadLinks();
+  let link = links.find((l) => l.kind === category);
+  let base = link ? link.path : '';
+  if (!link) for (const l of links) {
+    const sub = Object.keys(l.cats || {}).find((k) => (l.cats || {})[k] === category);
+    if (sub) { link = l; base = l.path + sep(l.path) + sub.split('/').join(sep(l.path)); break; }
+  }
+  if (!link) return 'Geef eerst een map de categorie ' + category + ' in Instellingen.';
   const { open } = await import('@tauri-apps/plugin-dialog');
   const chosen = await open({ multiple: true, filters: [{ name: category, extensions: wantedExtensions(category) }] });
   const files = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
   if (!files.length) return '';
-  const folder = subfolder ? link.path + sep(link.path) + subfolder : link.path;
+  const folder = subfolder ? base + sep(base) + subfolder : base;
   try {
     const copied = await invoke<string[]>('copy_into', { files, folder });
     await library.refresh();

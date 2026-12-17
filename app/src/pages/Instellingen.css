@@ -19,3 +19,7 @@ body{margin:0}
 .p-instellingen .at-input.cat-select.cat-own select{font-weight:500;color:var(--ink)}
 .p-instellingen .folder-tile{display:block;padding:var(--space-3);border:0;border-radius:var(--radius-md);background:transparent;text-align:left;font-family:var(--font-sans);color:var(--ink);cursor:pointer}
 .p-instellingen .folder-tile:hover{background:#f3f2ee}
+.p-instellingen .at-input.cat-select.cat-none select{color:var(--ink-muted);font-style:italic}
+.p-instellingen .tree-unlink{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink-muted);cursor:pointer;opacity:0}
+.p-instellingen .tree-line:hover .tree-unlink,.p-instellingen .tree-unlink:focus-visible{opacity:1}
+.p-instellingen .tree-unlink:hover{background:#ebe9e3;color:var(--ink)}

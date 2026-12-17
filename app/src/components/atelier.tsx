@@ -181,23 +181,53 @@ export function ObjectCard(p: P) {
     <div><div className="at-card-name">{p.name}</div>{p.meta ? <div className="at-card-meta">{p.meta}</div> : null}</div>);
 }
 
+// Groups with sub-items open and close on a click; which groups are open is remembered between screens.
+const NAV_OPEN_KEY = 'asset-manager.nav-open';
+function readOpen(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(NAV_OPEN_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
 export function SideNav(p: P) {
+  const [open, setOpen] = useState<string[]>(readOpen);
+  const toggle = (key: string) => {
+    const next = open.includes(key) ? open.filter((k) => k !== key) : open.concat(key);
+    setOpen(next);
+    try { localStorage.setItem(NAV_OPEN_KEY, JSON.stringify(next)); } catch { /* not kept */ }
+  };
   return (
     <nav className={cx('at-nav', p.className)} aria-label={p.label || 'Hoofdnavigatie'}>
       {p.header || null}
-      {(p.items || []).map((it: any, i: number) => (
-        <div key={i} className="at-nav-group">
-          <a className="at-nav-item" href={it.href || '#'} aria-current={it.current ? 'page' : undefined} onClick={it.onClick}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{it.icon ? <Icon name={it.icon} size={16} /> : null}{it.label}</span>
-            {it.count !== undefined ? <span className="at-nav-count">{it.count}</span> : null}
-          </a>
-          {it.children ? (
-            <div className="at-nav-sub">
-              {it.children.map((c: any, j: number) => <a key={j} className="at-nav-subitem" href={c.href || '#'} aria-current={c.current ? 'page' : undefined} onClick={c.onClick}>{c.label}</a>)}
-            </div>
-          ) : null}
-        </div>
-      ))}
+      {(p.items || []).map((it: any, i: number) => {
+        const key = String(it.label);
+        const kids = it.children && it.children.length ? it.children : null;
+        const isOpen = !!kids && open.includes(key);
+        const holdsCurrent = !!kids && kids.some((c: any) => c.current);
+        const subId = 'nav-sub-' + i;
+        const label = <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{it.icon ? <Icon name={it.icon} size={16} /> : null}{it.label}</span>;
+        return (
+          <div key={i} className="at-nav-group">
+            {kids ? (
+              <button type="button" className="at-nav-item at-nav-toggle" aria-expanded={isOpen} aria-controls={subId} data-current={holdsCurrent && !isOpen ? 'true' : undefined} onClick={() => toggle(key)}>
+                {label}
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {it.count !== undefined ? <span className="at-nav-count">{it.count}</span> : null}
+                  <svg className="at-nav-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 3l3 3-3 3" /></svg>
+                </span>
+              </button>
+            ) : (
+              <a className="at-nav-item" href={it.href || '#'} aria-current={it.current ? 'page' : undefined} onClick={it.onClick}>
+                {label}
+                {it.count !== undefined ? <span className="at-nav-count">{it.count}</span> : null}
+              </a>
+            )}
+            {kids ? (
+              <div className="at-nav-sub" id={subId} hidden={!isOpen}>
+                {kids.map((c: any, j: number) => <a key={j} className="at-nav-subitem" href={c.href || '#'} aria-current={c.current ? 'page' : undefined} onClick={c.onClick}>{c.label}</a>)}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
     </nav>
   );
 }

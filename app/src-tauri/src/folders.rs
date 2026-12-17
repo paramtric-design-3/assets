@@ -3,11 +3,13 @@ use std::path::Path;
 
 /// A linked folder as the Instellingen screen shows it: subfolders to three levels, and the number of files.
 /// `n` counts the files in the folder and everything below it that is not listed as a subfolder.
+/// `more` says that the folder has subfolders that were not read yet; the screen reads them when it is opened.
 #[derive(Serialize, Debug)]
 pub struct Folder {
     pub label: String,
     pub n: u64,
     pub kids: Vec<Folder>,
+    pub more: bool,
 }
 
 const MAX_FILES: u64 = 500_000;
@@ -35,7 +37,7 @@ fn count_files(dir: &Path, budget: &mut u64) -> u64 {
 
 fn read(dir: &Path, depth: u32, budget: &mut u64) -> Folder {
     let label = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dir.to_string_lossy().into_owned());
-    let mut folder = Folder { label, n: 0, kids: vec![] };
+    let mut folder = Folder { label, n: 0, kids: vec![], more: false };
     let Ok(items) = std::fs::read_dir(dir) else { return folder };
     let mut subdirs = vec![];
     for item in items.flatten() {
@@ -49,7 +51,7 @@ fn read(dir: &Path, depth: u32, budget: &mut u64) -> Folder {
     }
     subdirs.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
     for sub in subdirs {
-        if depth > 0 { folder.kids.push(read(&sub, depth - 1, budget)) } else { folder.n += count_files(&sub, budget) }
+        if depth > 0 { folder.kids.push(read(&sub, depth - 1, budget)) } else { folder.more = true; folder.n += count_files(&sub, budget) }
     }
     folder
 }
@@ -90,6 +92,7 @@ mod tests {
         let c = &f.kids[0].kids[0].kids[0];
         assert_eq!(c.label, "c");
         assert!(c.kids.is_empty());
+        assert!(c.more);
         assert_eq!(c.n, 2);
         std::fs::remove_dir_all(&root).unwrap();
     }

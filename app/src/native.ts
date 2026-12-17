@@ -11,7 +11,7 @@ export async function openTarget(target: string): Promise<void> {
   throw new Error('Een programma starten werkt in de desktop-app.');
 }
 
-export type FolderNode = { label: string; n: number; kids: FolderNode[] };
+export type FolderNode = { label: string; n: number; kids: FolderNode[]; more?: boolean };
 
 /** Reads a linked folder: subfolders to three levels and the number of files. Fails when the folder is unreachable. */
 export function scanFolder(path: string): Promise<FolderNode> {

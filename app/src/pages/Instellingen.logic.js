@@ -17,8 +17,9 @@ function loadLinks() {
 function toNode(folder, cats, trail) {
   const node = { label: folder.label, n: folder.n };
   const t = trail.join('/');
-  if (trail.length && cats[t]) node.cat = cats[t];
+  if (trail.length && t in cats) node.cat = cats[t];
   if (folder.kids.length) node.kids = folder.kids.map((k) => toNode(k, cats, trail.concat(k.label)));
+  else if (folder.more) node.more = true; // deeper subfolders are read when the folder is opened
   return node;
 }
 
@@ -37,7 +38,7 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       phase: 'available', step: 0, version: '1.4.2', checked: 'vandaag 19:21',
-      newPath: '', newKind: '3D objecten', pathError: false,
+      newPath: '', newKind: '', pathError: false,
       open: { 1: true, '1/0': true }, sel: '1/0',
       links: [
         { id: 1, path: 'D:\\SynologyDrive\\00 Architectuur\\Projecten', label: 'Projecten', kind: 'Projecten', scanned: 'vandaag 18:02', status: 'Gekoppeld', kids: [
@@ -102,20 +103,55 @@ class Component extends DCLogic {
     this.setState({ links: this.state.links.map((l) => l.id === id ? Object.assign({}, l, { status: 'Scannen…' }) : l) });
     this.later(() => this.setState({ links: this.state.links.map((l) => l.id === id ? Object.assign({}, l, { status: l.offline ? 'Niet bereikbaar' : 'Gekoppeld', scanned: 'zojuist' }) : l) }), 1600);
   }
+  /** Reads the subfolders of a folder that the first scan did not reach, so the tree goes as deep as the folders do. */
+  loadMore(key) {
+    const parts = key.split('/');
+    const link = this.state.links.find((l) => String(l.id) === parts[0]);
+    if (!link || !this.desktop) return;
+    const names = []; let n = link;
+    for (const i of parts.slice(1)) { n = n.kids && n.kids[+i]; if (!n) return; names.push(n.label); }
+    const sep = link.path.includes('\\') ? '\\' : '/';
+    const full = link.path.replace(/[\\/]+$/, '') + sep + names.join(sep);
+    const set = (patch) => {
+      const upd = (x, rest) => rest.length ? Object.assign({}, x, { kids: x.kids.map((k, i) => i === +rest[0] ? upd(k, rest.slice(1)) : k) }) : Object.assign({}, x, patch);
+      this.setState({ links: this.state.links.map((l) => String(l.id) === parts[0] ? upd(l, parts.slice(1)) : l) });
+    };
+    scanFolder(full).then((f) => {
+      const node = toNode(f, link.cats || {}, names);
+      set({ kids: node.kids || [], more: false });
+    }).catch(() => set({ more: false }));
+  }
+  /** Removes a linked folder from the app. The folder and its files stay on disk. */
+  unlink(id) {
+    const rest = this.state.links.filter((x) => x.id !== id);
+    this.setState({ links: rest, confirmUnlink: null, sel: rest.length ? String(rest[0].id) : '' });
+  }
+  /** Sets the category of a folder. When a subfolder gets a category, the folders above it lose theirs: they only hold
+   * the subfolders then, and a subfolder without its own category has none either. */
   setCat(key, cat) {
     const parts = key.split('/');
-    if (this.desktop) {
-      // Remember the choice by the folder names, so it survives a new scan.
-      const link = this.state.links.find((l) => String(l.id) === parts[0]);
-      if (link) {
-        const names = []; let n = link;
-        parts.slice(1).forEach((i) => { n = n.kids[+i]; names.push(n.label); });
-        if (names.length) link.cats = Object.assign({}, link.cats, { [names.join('/')]: cat });
-        else link.kind = cat;
-      }
-    }
-    const upd = (n, rest) => rest.length ? Object.assign({}, n, { kids: n.kids.map((k, i) => i === +rest[0] ? upd(k, rest.slice(1)) : k) }) : Object.assign({}, n, { cat: cat });
-    this.setState({ links: this.state.links.map((l) => String(l.id) === parts[0] ? upd(l, parts.slice(1)) : l) });
+    const rest = parts.slice(1);
+    const clearAbove = !!cat && rest.length > 0;
+    const walkSet = (n, r, names) => {
+      if (!r.length) return Object.assign({}, n, n.id !== undefined ? { kind: cat } : { cat: cat });
+      const own = clearAbove ? (n.id !== undefined ? { kind: '' } : { cat: '' }) : {};
+      const kids = n.kids.map((k, i) => (i === +r[0] ? walkSet(k, r.slice(1), names.concat(k.label)) : k));
+      return Object.assign({}, n, own, { kids: kids });
+    };
+    const links = this.state.links.map((l) => {
+      if (String(l.id) !== parts[0]) return l;
+      const next = walkSet(l, rest, []);
+      // Remember the choices by folder names, so they survive a new scan.
+      const cats = Object.assign({}, l.cats || {});
+      const names = []; let n = l;
+      rest.forEach((i, d) => {
+        n = n.kids[+i]; names.push(n.label);
+        if (d < rest.length - 1 && clearAbove) cats[names.join('/')] = '';
+      });
+      if (names.length) cats[names.join('/')] = cat;
+      return Object.assign(next, { cats: cats });
+    });
+    this.setState({ links: links });
   }
   cnt(n) {
     if (n.kids && n.kids.length) return n.kids.reduce((a, k) => a + (this.cnt(k) || 0), 0);
@@ -125,29 +161,38 @@ class Component extends DCLogic {
     const s = this.state;
     const steps = ['Back-up van de database maken…', 'Versie 1.5.0 downloaden…', 'Installeren…', 'Database bijwerken…'];
     const fmt = (n) => n == null ? '—' : n.toLocaleString('nl-NL');
-    const cats = ['3D objecten', '2D objecten', 'Materialen', 'Projecten', 'PDF-documenten', 'Templates', 'Bronnen', 'Tools'];
+    // A new folder has no category: nothing in it is read until a category is chosen for it or for a subfolder.
+    const cats = [{ value: '', label: 'Geen categorie' }].concat(['3D objecten', '2D objecten', 'Materialen', 'Projecten', 'PDF-documenten', 'Templates', 'Bronnen', 'Tools']);
     const total = s.links.reduce((a, l) => a + (this.cnt(l) || 0), 0);
     const rows = [];
     let selNode = null, selRoot = null, selTrail = [];
-    const pick = (key, hasKids, isOpen) => () => {
+    const pick = (key, hasKids, isOpen, n) => () => {
       const o = Object.assign({}, this.state.open);
       if (hasKids) o[key] = key === this.state.sel ? !isOpen : true;
-      this.setState({ sel: key, open: o });
+      this.setState({ sel: key, open: o, confirmUnlink: null });
+      if (hasKids && o[key] && n.more && !n.kids) this.loadMore(key);
     };
     const walk = (nodes, depth, prefix, root, trail, pcat) => nodes.forEach((n, i) => {
-      const cat = n.cat || pcat || n.kind;
+      // A folder's own choice counts, also "no category"; otherwise it follows the folder above it.
+      const cat = depth === 0 ? (n.kind || '') : n.cat !== undefined ? n.cat : (pcat || '');
       const key = depth === 0 ? String(n.id) : prefix + '/' + i;
-      const hasKids = !!(n.kids && n.kids.length), isOpen = !!s.open[key];
+      const hasKids = !!(n.kids && n.kids.length) || !!n.more, isOpen = !!s.open[key];
       const r = depth === 0 ? n : root, t = depth === 0 ? [] : trail.concat(n.label);
       if (key === s.sel) { selNode = n; selRoot = r; selTrail = t; }
       rows.push({ label: n.label, count: fmt(this.cnt(n)), title: n.label + ' · ' + fmt(this.cnt(n)) + ' bestanden',
         isRoot: depth === 0, isBranch: depth > 0 && hasKids, isLeaf: depth > 0 && !hasKids,
-        cat: cat, cats: cats, catClass: (n.cat || depth === 0) ? 'cat-select cat-own' : 'cat-select', catAria: 'Categorie voor ' + n.label,
+        cat: cat, cats: cats, catClass: !cat ? 'cat-select cat-none' : (n.cat || depth === 0) ? 'cat-select cat-own' : 'cat-select', catAria: 'Categorie voor ' + n.label,
         setCat: (e) => this.setCat(key, e && e.target ? e.target.value : e),
         hasKids: hasKids, chevron: isOpen ? 'chevron-down' : 'chevron-right',
         current: key === s.sel ? 'true' : 'false', expanded: hasKids ? (isOpen ? 'true' : 'false') : 'false',
-        guides: Array.from({ length: depth }, (_, k) => k), pick: pick(key, hasKids, isOpen) });
-      if (hasKids && isOpen) walk(n.kids, depth + 1, key, r, t, cat);
+        guides: Array.from({ length: depth }, (_, k) => k), pick: pick(key, hasKids, isOpen, n),
+        unlinkAsk: depth === 0 && s.confirmUnlink !== n.id, unlinkConfirm: depth === 0 && s.confirmUnlink === n.id,
+        askUnlink: () => this.setState({ confirmUnlink: n.id }),
+        cancelUnlink: () => this.setState({ confirmUnlink: null }),
+        unlink: () => this.unlink(n.id),
+        menu: depth === 0 ? (e) => { e.preventDefault(); this.setState({ confirmUnlink: n.id, sel: key }); } : undefined,
+        unlinkAria: 'Map ' + n.label + ' ontkoppelen' });
+      if (hasKids && isOpen && n.kids) walk(n.kids, depth + 1, key, r, t, cat);
     });
     walk(s.links, 0, '', null, [], null);
     if (!selNode) { selNode = s.links[0] || { label: 'Geen mappen', kids: [] }; selRoot = s.links[0] || null; selTrail = []; }
@@ -166,7 +211,7 @@ class Component extends DCLogic {
         : [fmt(c) + ' bestanden', kidsSel.length ? kidsSel.length + (kidsSel.length === 1 ? ' submap' : ' submappen') : 'geen submappen'].join(' · '),
       selIsRoot: isRoot,
       rescanSel: () => selRoot && this.scan(selRoot.id),
-      unlinkSel: () => selRoot && this.setState({ links: this.state.links.filter((x) => x.id !== selRoot.id), sel: String((this.state.links.find((x) => x.id !== selRoot.id) || {}).id) }),
+      unlinkSel: () => selRoot && this.unlink(selRoot.id),
       hasTiles: kidsSel.length > 0, noTiles: kidsSel.length === 0,
       leafNote: selRoot && selRoot.status === 'Niet bereikbaar' && isRoot
         ? 'Deze map is nu niet bereikbaar. Controleer of de NAS aan staat en of het pad nog klopt, en scan daarna opnieuw.'

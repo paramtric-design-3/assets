@@ -56,7 +56,7 @@ const IMAGES: [&str; 5] = ["jpg", "jpeg", "png", "webp", "gif"];
 /// Which files count in which category.
 pub fn wanted(category: &str, ext: &str) -> bool {
     match category {
-        "3D objecten" => ["3dm", "obj", "skp", "fbx", "stl", "glb", "gltf", "dae", "3ds", "max", "blend", "c4d", "ifc"].contains(&ext),
+        "3D objecten" => ["3dm", "obj", "skp", "fbx", "stl", "glb", "gltf", "dae", "3ds", "blend", "c4d", "ifc"].contains(&ext),
         "2D objecten" => ["dwg", "dxf", "svg"].contains(&ext),
         "Materialen" => ["jpg", "jpeg", "png", "webp", "tif", "tiff", "exr", "hdr"].contains(&ext),
         "PDF-documenten" | "Projecten" => ["pdf", "epub", "docx"].contains(&ext),
@@ -86,7 +86,8 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
-    fn folder(&mut self, dir: &Path, trail: &mut Vec<String>, category: &str) {
+    /// `anchor`: this folder was given the category Projecten itself, so its subfolders are projects.
+    fn folder(&mut self, dir: &Path, trail: &mut Vec<String>, category: &str, anchor: bool) {
         if self.files >= MAX_FILES { self.index.truncated = true; return }
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         let mut subdirs: Vec<PathBuf> = vec![];
@@ -123,14 +124,17 @@ impl Walk<'_> {
         for sub in subdirs {
             let name = sub.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             trail.push(name);
-            let own = self.link.cats.get(&trail.join("/")).cloned();
-            let cat = own.unwrap_or_else(|| category.to_string());
-            // A project is a folder directly in a linked folder of the category Projecten.
-            if trail.len() == 1 && category == "Projecten" && cat == "Projecten" {
+            let key = trail.join("/");
+            let own = self.link.cats.get(&key).cloned();
+            let cat = own.clone().unwrap_or_else(|| category.to_string());
+            // A folder without a category is only walked when a folder below it was given one.
+            if cat.is_empty() && !self.link.cats.iter().any(|(k, v)| !v.is_empty() && k.starts_with(&(key.clone() + "/"))) { trail.pop(); continue }
+            // A project is a folder directly in a folder that was given the category Projecten.
+            if anchor && cat == "Projecten" {
                 let modified = std::fs::metadata(&sub).map(|m| seconds(&m)).unwrap_or(0);
-                self.index.projects.push(Project { path: sub.to_string_lossy().into_owned(), name: trail[0].clone(), modified, link: self.link.label.clone() });
+                self.index.projects.push(Project { path: sub.to_string_lossy().into_owned(), name: trail.last().cloned().unwrap_or_default(), modified, link: self.link.label.clone() });
             }
-            self.folder(&sub, trail, &cat);
+            self.folder(&sub, trail, &cat, own.as_deref() == Some("Projecten"));
             trail.pop();
         }
     }
@@ -143,7 +147,7 @@ pub fn build(links: &[Link]) -> Index {
         let root = Path::new(&link.path);
         if !root.is_dir() { index.offline.push(link.path.clone()); continue }
         let mut walk = Walk { link, index: &mut index, files };
-        walk.folder(root, &mut vec![], &link.kind);
+        walk.folder(root, &mut vec![], &link.kind, link.kind == "Projecten");
         files = walk.files;
     }
     index

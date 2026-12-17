@@ -164,7 +164,7 @@ export function InstellingenPage() {
                   {(v.rows || []).map((row: any, row__i: number) => (
                     <Fragment key={row__i}>
                       <div className="tree-line" style={{"display": "flex", "alignItems": "center", "gap": "var(--space-2)"}}>
-                        <button type="button" className="tree-row" style={{"flex": "1 1 auto", "minWidth": "0"}} aria-current={row?.current} aria-expanded={row?.expanded} title={row?.title} onClick={row?.pick}>
+                        <button type="button" className="tree-row" style={{"flex": "1 1 auto", "minWidth": "0"}} aria-current={row?.current} aria-expanded={row?.expanded} title={row?.title} onClick={row?.pick} onContextMenu={row?.menu}>
                           {(row?.guides || []).map((g: any, g__i: number) => (
                             <Fragment key={g__i}>
                               <span aria-hidden="true" style={{"flex": "none", "width": "22px"}} />
@@ -189,6 +189,19 @@ export function InstellingenPage() {
                         <div style={{"flex": "none", "width": "150px"}}>
                           <At.Select className={row?.catClass} aria-label={row?.catAria} options={row?.cats} value={row?.cat} onChange={row?.setCat} />
                         </div>
+                        {row?.unlinkAsk ? (
+                          <button type="button" className="tree-unlink" aria-label={row?.unlinkAria} title={row?.unlinkAria} onClick={row?.askUnlink}>
+                            <At.Icon name="close" size="16" />
+                          </button>
+                        ) : row?.unlinkConfirm ? null : (
+                          <span aria-hidden="true" style={{"flex": "none", "width": "32px"}} />
+                        )}
+                        {row?.unlinkConfirm ? (
+                          <span role="group" aria-label={row?.unlinkAria} style={{"display": "inline-flex", "alignItems": "center", "gap": "var(--space-2)"}}>
+                            <At.Button size="sm" variant="primary" onClick={row?.unlink}>Ontkoppelen</At.Button>
+                            <At.Button size="sm" variant="ghost" onClick={row?.cancelUnlink}>Annuleren</At.Button>
+                          </span>
+                        ) : null}
                       </div>
                     </Fragment>
                   ))}
