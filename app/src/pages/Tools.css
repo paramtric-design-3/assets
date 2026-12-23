@@ -14,3 +14,11 @@ body{margin:0}
 .p-tools .act:hover{text-decoration:underline;text-underline-offset:3px}
 .p-tools .seg{height:32px;padding:0 var(--space-3);border:0;border-radius:var(--radius-sm);background:#f3f2ee;font:500 13px/18px var(--font-sans);color:var(--ink-muted);cursor:pointer}
 .p-tools .seg[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+.p-tools .task{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);align-items:center;gap:var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--line)}
+.p-tools .task-name{font:500 14px/20px var(--font-sans)}
+.p-tools .link{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:0;border-radius:var(--radius-sm);background:#f3f2ee;font:400 15px/20px var(--font-sans);color:var(--ink);cursor:pointer}
+.p-tools .link:hover{background:var(--ink);color:var(--on-ink)}
+.p-tools .link[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+.p-tools .link[data-empty="true"]{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);color:var(--ink-muted)}
+.p-tools .link-add{justify-content:center;width:40px;padding:0;background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);font-size:18px;color:var(--ink-muted)}
+.p-tools .link:focus-visible,.p-tools .seg:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
